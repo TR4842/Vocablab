@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WordSmart — Vocabulary Learning</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  /* ─── Gruvbox Palette ─── */
+  :root {
+    --bg:       #282828;
+    --bg1:      #3c3836;
+    --bg2:      #504945;
+    --bg3:      #665c54;
+    --bg4:      #7c6f64;
+    --fg:       #ebdbb2;
+    --fg1:      #d5c4a1;
+    --fg2:      #bdae93;
+    --red:      #cc241d;
+    --green:    #98971a;
+    --yellow:   #d79921;
+    --blue:     #458588;
+    --purple:   #b16286;
+    --aqua:     #689d6a;
+    --orange:   #d65d0e;
+    --red-b:    #fb4934;
+    --green-b:  #b8bb26;
+    --yellow-b: #fabd2f;
+    --blue-b:   #83a598;
+    --purple-b: #d3869b;
+    --aqua-b:   #8ec07c;
+    --orange-b: #fe8019;
+    --gray:     #928374;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── Header ─── */
+  header {
+    background: var(--bg1);
+    border-bottom: 3px solid var(--yellow);
+    padding: 16px 20px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 16px #0008;
+  }
+  .header-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .logo {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--yellow-b);
+    letter-spacing: -0.5px;
+    flex-shrink: 0;
+  }
+  .logo span { color: var(--orange-b); }
+  .tagline {
+    font-size: 0.75rem;
+    color: var(--fg2);
+    margin-top: 2px;
+    letter-spacing: 0.5px;
+  }
+  .header-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .status-badge {
+    font-size: 0.7rem;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+  }
+  .status-online  { background: var(--green);  color: #fff; }
+  .status-offline { background: var(--gray);   color: #fff; }
+  .status-loading { background: var(--yellow); color: var(--bg); }
+  .status-cached  { background: var(--blue);   color: #fff; }
+
+  .btn-refresh {
+    background: var(--bg2);
+    border: 1px solid var(--bg3);
+    color: var(--fg1);
+    padding: 5px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.75rem;
+    transition: background .2s;
+  }
+  .btn-refresh:hover { background: var(--bg3); }
+
+  /* ─── Search Bar ─── */
+  .search-wrap {
+    margin-top: 10px;
+    position: relative;
+  }
+  .search-wrap input {
+    width: 100%;
+    background: var(--bg2);
+    border: 1.5px solid var(--bg3);
+    color: var(--fg);
+    padding: 9px 40px 9px 14px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border .2s;
+  }
+  .search-wrap input:focus { border-color: var(--yellow); }
+  .search-wrap input::placeholder { color: var(--bg4); }
+  .search-clear {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--bg4);
+    cursor: pointer;
+    font-size: 1.1rem;
+    line-height: 1;
+    display: none;
+  }
+  .search-clear.visible { display: block; }
+
+  /* ─── Layout ─── */
+  .app-body {
+    display: flex;
+    gap: 0;
+    min-height: calc(100vh - 130px);
+  }
+
+  /* ─── Sidebar ─── */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--bg1);
+    border-right: 2px solid var(--bg2);
+    padding: 14px 0;
+    position: sticky;
+    top: 130px;
+    height: calc(100vh - 130px);
+    overflow-y: auto;
+  }
+  .sidebar-title {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--gray);
+    padding: 6px 16px 10px;
+    font-weight: 700;
+  }
+  .cat-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--fg1);
+    padding: 8px 16px;
+    cursor: pointer;
+    font-size: 0.83rem;
+    text-align: left;
+    border-left: 3px solid transparent;
+    transition: all .15s;
+  }
+  .cat-btn:hover { background: var(--bg2); color: var(--fg); }
+  .cat-btn.active {
+    background: var(--bg2);
+    border-left-color: var(--yellow);
+    color: var(--yellow-b);
+    font-weight: 600;
+  }
+  .cat-btn .cat-icon { font-size: 1rem; flex-shrink: 0; }
+  .cat-btn .cat-count {
+    margin-left: auto;
+    font-size: 0.68rem;
+    background: var(--bg3);
+    color: var(--fg2);
+    border-radius: 99px;
+    padding: 1px 7px;
+    font-weight: 600;
+  }
+  .cat-btn.active .cat-count { background: var(--yellow); color: var(--bg); }
+
+  /* ─── Hamburger (mobile) ─── */
+  .hamburger {
+    display: none;
+    background: none;
+    border: none;
+    color: var(--fg);
+    font-size: 1.5rem;
+    cursor: pointer;
+    margin-right: 4px;
+  }
+  .sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #0009;
+    z-index: 90;
+  }
+
+  /* ─── Main Content ─── */
+  .main {
+    flex: 1;
+    padding: 20px 16px;
+    max-width: 900px;
+  }
+
+  /* ─── Section Header ─── */
+  .section-hdr {
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--bg2);
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .section-hdr h2 {
+    font-size: 1.35rem;
+    color: var(--yellow-b);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-hdr .word-count {
+    font-size: 0.75rem;
+    color: var(--gray);
+    margin-left: auto;
+    font-weight: 500;
+  }
+  .theme-desc {
+    font-size: 0.78rem;
+    color: var(--fg2);
+    width: 100%;
+    font-style: italic;
+    margin-top: -4px;
+  }
+
+  /* ─── Word Card ─── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 14px;
+    margin-top: 4px;
+  }
+  .card {
+    background: var(--bg1);
+    border: 1.5px solid var(--bg2);
+    border-radius: 10px;
+    padding: 16px;
+    transition: border-color .2s, transform .15s;
+    cursor: pointer;
+    position: relative;
+  }
+  .card:hover {
+    border-color: var(--yellow);
+    transform: translateY(-2px);
+  }
+  .card.expanded { border-color: var(--orange); }
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .word-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--yellow-b);
+    line-height: 1.2;
+  }
+  .word-phonetic {
+    font-size: 0.75rem;
+    color: var(--gray);
+    font-style: italic;
+    margin-top: 2px;
+  }
+  .pos-badge {
+    margin-left: auto;
+    font-size: 0.68rem;
+    background: var(--bg2);
+    color: var(--aqua-b);
+    border: 1px solid var(--bg3);
+    border-radius: 5px;
+    padding: 2px 7px;
+    font-weight: 600;
+    flex-shrink: 0;
+    text-transform: capitalize;
+  }
+  .meaning-en {
+    font-size: 0.88rem;
+    color: var(--fg1);
+    line-height: 1.55;
+    margin-bottom: 6px;
+  }
+  .meaning-bn {
+    font-size: 0.82rem;
+    color: var(--aqua-b);
+    font-weight: 500;
+    line-height: 1.5;
+    margin-bottom: 8px;
+  }
+  .expand-toggle {
+    font-size: 0.72rem;
+    color: var(--orange-b);
+    cursor: pointer;
+    user-select: none;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .expand-toggle::after { content: ' ▼'; }
+  .expand-toggle.open::after { content: ' ▲'; }
+
+  .card-details {
+    display: none;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--bg3);
+  }
+  .card.expanded .card-details { display: block; }
+
+  .example-sentence {
+    font-size: 0.83rem;
+    color: var(--fg2);
+    font-style: italic;
+    line-height: 1.6;
+    margin-bottom: 10px;
+    padding-left: 10px;
+    border-left: 2px solid var(--yellow);
+  }
+  .syn-ant-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .syn-block, .ant-block {
+    flex: 1;
+    min-width: 120px;
+  }
+  .syn-ant-label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .syn-ant-label.syn { color: var(--green-b); }
+  .syn-ant-label.ant { color: var(--red-b); }
+  .pill-group { display: flex; flex-wrap: wrap; gap: 4px; }
+  .pill {
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-weight: 500;
+  }
+  .pill.syn { background: #98971a25; color: var(--green-b); border: 1px solid var(--green); }
+  .pill.ant { background: #cc241d20; color: var(--red-b); border: 1px solid var(--red); }
+
+  /* ─── Loading / Error States ─── */
+  .state-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    gap: 14px;
+    text-align: center;
+    color: var(--fg2);
+  }
+  .state-icon { font-size: 3rem; }
+  .state-box h3 { font-size: 1.1rem; color: var(--fg); }
+  .state-box p { font-size: 0.85rem; max-width: 340px; line-height: 1.6; }
+  .progress-bar-wrap {
+    width: 220px;
+    height: 6px;
+    background: var(--bg2);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--yellow), var(--orange-b));
+    border-radius: 99px;
+    width: 0%;
+    transition: width .4s;
+    animation: pulse-progress 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse-progress {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  /* ─── Search results info ─── */
+  .search-info {
+    font-size: 0.8rem;
+    color: var(--gray);
+    padding: 6px 0 14px;
+    display: none;
+  }
+  .search-info.visible { display: block; }
+  .search-info strong { color: var(--yellow-b); }
+
+  /* ─── No results ─── */
+  .no-results {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--fg2);
+    display: none;
+  }
+  .no-results.visible { display: block; }
+  .no-results .nr-icon { font-size: 2.5rem; margin-bottom: 10px; }
+  .no-results h3 { color: var(--fg1); margin-bottom: 6px; }
+  .no-results p { font-size: 0.85rem; }
+
+  /* ─── Toast ─── */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 20px;
+    background: var(--bg1);
+    border: 1.5px solid var(--yellow);
+    color: var(--fg);
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 0.83rem;
+    box-shadow: 0 4px 20px #0007;
+    z-index: 999;
+    transform: translateX(200px);
+    opacity: 0;
+    transition: all .3s;
+    max-width: 280px;
+  }
+  .toast.show { transform: translateX(0); opacity: 1; }
+
+  /* ─── Scroll to top ─── */
+  .scroll-top {
+    position: fixed;
+    bottom: 24px;
+    right: 20px;
+    background: var(--yellow);
+    color: var(--bg);
+    border: none;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    font-size: 1.1rem;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 12px #0005;
+    z-index: 50;
+    transition: opacity .3s;
+  }
+  .scroll-top.visible { display: flex; }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 640px) {
+    .hamburger { display: block; }
+    .sidebar {
+      position: fixed;
+      left: -240px;
+      top: 0;
+      height: 100vh;
+      z-index: 95;
+      width: 240px;
+      transition: left .25s;
+      padding-top: 56px;
+    }
+    .sidebar.open { left: 0; }
+    .sidebar-overlay.open { display: block; }
+    .app-body { flex-direction: column; }
+    .main { padding: 14px 10px; }
+    .cards-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 900px) and (min-width: 641px) {
+    .sidebar { width: 190px; }
+  }
+
+  /* ─── Highlight match ─── */
+  .hl { background: var(--yellow); color: var(--bg); border-radius: 2px; padding: 0 1px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--bg4); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <button class="hamburger" id="hamburgerBtn" aria-label="Menu">☰</button>
+    <div>
+      <div class="logo">Word<span>Smart</span> 📚</div>
+      <div class="tagline">Academic Vocabulary Learning — Gruvbox Edition</div>
+    </div>
+    <div class="header-right">
+      <span class="status-badge status-loading" id="statusBadge">⏳ Loading…</span>
+      <button class="btn-refresh" id="refreshBtn" title="Force re-download from GitHub">↻ Sync</button>
+    </div>
+  </div>
+  <div class="search-wrap">
+    <input type="search" id="searchInput" placeholder="Search words, meanings, or Bangla…" autocomplete="off" />
+    <button class="search-clear" id="searchClear">✕</button>
+  </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="app-body">
+  <!-- Sidebar -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-title">📂 Themes</div>
+    <div id="catList"></div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+    <div id="loadingState" class="state-box">
+      <div class="state-icon">📥</div>
+      <h3>Fetching Vocabulary Database</h3>
+      <p>Downloading from GitHub and saving locally for offline use…</p>
+      <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <small id="loadMsg" style="color:var(--gray);font-size:0.75rem;">Connecting…</small>
+    </div>
+
+    <div id="errorState" class="state-box" style="display:none">
+      <div class="state-icon">⚠️</div>
+      <h3>Could Not Load Data</h3>
+      <p id="errorMsg">Failed to fetch the vocabulary database. Check your connection and try again.</p>
+      <button class="btn-refresh" onclick="initApp(true)" style="margin-top:8px;padding:8px 20px;font-size:0.85rem;">Retry</button>
+    </div>
+
+    <div id="appContent" style="display:none">
+      <div class="search-info" id="searchInfo"></div>
+      <div id="mainContent"></div>
+      <div class="no-results" id="noResults">
+        <div class="nr-icon">🔍</div>
+        <h3>No Results Found</h3>
+        <p>Try a different word or clear the search to browse all themes.</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<button class="scroll-top" id="scrollTop" title="Back to top">↑</button>
+
+<script>
+// ─────────────────────────────────────────────────────────
+//  CONFIGURATION
+// ─────────────────────────────────────────────────────────
+const XLSX_URL  = 'https://raw.githubusercontent.com/TR4842/Wordsmart-1/main/Word%20Smart%20DB.xlsx';
+const DB_NAME   = 'WordSmartDB';
+const DB_VER    = 1;
+const STORE     = 'vocab';
+const META_STORE= 'meta';
+
+// ─────────────────────────────────────────────────────────
+//  THEMATIC CATEGORIES (Word Smart specific)
+// ─────────────────────────────────────────────────────────
+const THEMES = [
+  {
+    id: 'all', label: 'All Words', icon: '📖', desc: 'Complete Word Smart vocabulary list',
+    keywords: []
+  },
+  {
+    id: 'truth', label: 'Truth & Deception', icon: '🎭', desc: 'Words about honesty, lies, deceit, and moral integrity',
+    keywords: ['candid','veracious','mendacious','duplicitous','disingenuous','forthright','sincere','guileful','chicanery','dissemble','equivocate','prevaricate','dissimulate','perfidious','specious','spurious','fallacious','sophistry','artifice','dissembling','dissimulation','feign','fabricate','falsify','simulate','dissemble','honest','deceptive','deception','deceit','deceitful','truthful','lie','liar','fraud','swindle','charlatan','counterfeit','pretense','pretentious','hypocrite','hypocritical','phony','sham','delusion','illusory','mislead','obfuscate','misrepresent','subterfuge','ruse','guile','cunning','wile','treachery','betrayal','treacherous','duplicity','two-faced','beguile','hoodwink','dupe','gullible','credulous','naive','bluff','hoax','scam','cheat','camouflage','masquerade','facade','caveat','veracity','verity','authenticity','genuine','real','bona fide','candor','frankness','transparent','ostensible','overt','covert','clandestine','surreptitious','furtive','stealthy','skulk','skulking','sneaky','insinuate','innuendo','imply','implication','inference']
+  },
+  {
+    id: 'wealth', label: 'Wealth & Greed', icon: '💰', desc: 'Words about money, prosperity, avarice, and materialism',
+    keywords: ['affluent','opulent','ostentatious','avarice','avaricious','covet','covetous','rapacious','mercenary','penurious','frugal','profligate','extravagant','lavish','munificent','philanthropic','largess','benefactor','stipend','subsidy','lucrative','remunerative','pecuniary','fiscal','monetary','usury','miser','miserly','penury','pauper','destitute','indigent','impecunious','insolvent','destitution','poverty','squalor','parsimony','parsimonious','thrift','thrifty','squander','dissipate','waste','bankruptcy','accumulate','hoard','amass','magnanimous','generous','generous','stingy','niggardly','spendthrift','prodigal','wealth','rich','poor','greedy','greed','money','finance','economic','affluence','prosperity','fortune','treasure','bankrupt','debt','credit','invest','profit','loss']
+  },
+  {
+    id: 'diplomacy', label: 'Diplomacy & Politics', icon: '🏛️', desc: 'Words about governance, tact, negotiation, and statecraft',
+    keywords: ['diplomatic','diplomacy','tactful','tact','conciliate','conciliation','appease','appeasement','arbitrate','arbitration','negotiate','negotiation','mediate','mediation','coalition','consensus','bipartisan','partisan','politic','prudent','judicious','astute','shrewd','sagacious','magnanimous','clemency','pardon','amnesty','sovereignty','jurisdiction','hegemony','autonomy','oligarchy','autocracy','despot','tyrant','tyranny','regime','autocratic','totalitarian','authoritarian','democratic','republic','bureaucracy','bureaucratic','demagogue','rhetoric','propaganda','polemic','manifesto','ideology','doctrine','axiom','tenet','mandate','decree','edict','ordinance','sanction','veto','ratify','ratification','treaty','accord','pact','alliance','détente','embargo','ultimatum','annex','annexation','secede','secession','referendum','suffrage','franchise','enfranchise','disenfranchise','incumbent','electorate','constituency','propaganda','lobby','lobbyist','delegate','ambassador','envoy','consul','statesman','legislate','legislature','judiciary','executive','jurisdiction','due process','impeach','impeachment','censure','filibuster']
+  },
+  {
+    id: 'conflict', label: 'Conflict & War', icon: '⚔️', desc: 'Words about strife, combat, aggression, and opposition',
+    keywords: ['belligerent','bellicose','pugnacious','combative','contentious','adversarial','antagonistic','aggressive','militant','martial','warlike','hostile','animosity','enmity','acrimony','rancor','vituperate','invective','tirade','harangue','diatribe','polemic','polemical','strife','discord','dissension','schism','rift','feud','vendetta','skirmish','siege','conquest','subjugate','vanquish','defeat','triumph','capitulate','surrender','truce','armistice','ceasefire','pacify','pacification','reconcile','reconciliation','insurgent','insurgency','rebellion','revolt','revolution','mutiny','sedition','subversive','guerrilla','sabotage','usurp','coup','overthrow','turmoil','chaos','anarchy','havoc','tumult','mayhem','pandemonium','quell','suppress','quash','crush','oppression','tyranny','persecute','persecution','atrocity','massacre','genocide','aggression','assault','raid','offensive','defensive','battle','combat','war','warfare','conflict','fight','struggle','resistance','protest','riot','upheaval','insurrection','overthrow','violence','brutal','ferocious']
+  },
+  {
+    id: 'intelligence', label: 'Mind & Intelligence', icon: '🧠', desc: 'Words about intellect, wisdom, perception, and learning',
+    keywords: ['erudite','erudition','perspicacious','perspicacity','sagacious','sagacity','cerebral','astute','acumen','acuity','discern','discernment','perceptive','perspicacious','insightful','intuitive','intuition','cognizant','cognizance','lucid','lucidity','pedantic','pedantry','didactic','scholarly','academic','intellectual','profound','profound','esoteric','arcane','abstruse','obscure','recondite','enigmatic','cryptic','ambiguous','ambiguity','equivocal','nuanced','subtle','sophistry','sophist','dialectic','epistemology','empirical','postulate','hypothesis','premise','conjecture','inference','deduce','infer','extrapolate','analogy','paradox','anomaly','aberration','axiom','aphorism','maxim','adage','platitude','truism','tautology','logic','reason','rational','irrational','absurd','fallacy','fallacious','ingenious','inventive','innovative','creative','imaginative','brilliant','genius','prodigy','savant','polymath','autodidact','cerebrum','cognition','contemplative','meditative','ruminate','ponder','muse','reflect','deliberate','scrutinize','analyze','synthesize']
+  },
+  {
+    id: 'morality', label: 'Ethics & Morality', icon: '⚖️', desc: 'Words about virtue, vice, justice, and moral character',
+    keywords: ['virtuous','virtue','moral','ethical','upright','righteous','integrity','probity','rectitude','scrupulous','conscientious','principled','magnanimous','benevolent','altruistic','altruism','philanthropic','humanitarian','compassionate','empathetic','equitable','just','fair','impartial','objective','unbiased','corrupt','corruption','venality','venal','nefarious','iniquitous','iniquity','wicked','depraved','reprobate','dissolute','debauched','licentious','immoral','unethical','unprincipled','infamous','ignominious','shameful','scandalous','disreputable','odious','heinous','atrocious','egregious','flagrant','blatant','brazen','unscrupulous','duplicitous','perfidious','treacherous','culpable','culpability','liable','accountable','responsible','remorse','contrition','penitent','absolution','redemption','retribution','justice','injustice','prejudice','bias','discrimination','equity','parity','disparity','clemency','lenient','severity','punitive','retributive','rehabilitative','recidivism']
+  },
+  {
+    id: 'language', label: 'Language & Rhetoric', icon: '🗣️', desc: 'Words about speech, writing, eloquence, and communication',
+    keywords: ['eloquent','eloquence','articulate','verbose','loquacious','garrulous','laconic','terse','succinct','concise','pithy','fluent','facile','glib','rhetoric','rhetorical','hyperbole','metaphor','simile','analogy','allegory','irony','sarcasm','satire','lampoon','parody','burlesque','euphemism','circumlocution','ambiguity','ambiguous','nuanced','subtle','verbose','grandiloquent','magniloquent','bombastic','turgid','florid','flowery','ornate','mellifluous','sonorous','discordant','cacophonous','monotonous','monotone','cadence','inflection','prosody','diction','syntax','semantics','etymology','linguistic','lexicon','vernacular','colloquial','jargon','argot','patois','dialect','idiomatic','aphorism','epithet','epitaph','epigram','epigraph','anecdote','parable','fable','allegory','hyperbole','litotes','understatement','overstatement','soliloquy','monologue','dialogue','discourse','narrative','expository','descriptive','persuasive','argumentative','poetic','prose','verse','oration','eulogy','elegy','encomium','panegyric','invective','tirade','rant','rebuke','reprimand','censure']
+  },
+  {
+    id: 'emotion', label: 'Emotions & Character', icon: '❤️', desc: 'Words about feelings, temperament, and human behavior',
+    keywords: ['melancholy','melancholic','despondent','disconsolate','lugubrious','lachrymose','morose','sullen','moody','choleric','irascible','petulant','peevish','querulous','cantankerous','recalcitrant','obstinate','obdurate','intractable','stubborn','headstrong','adamant','intransigent','docile','pliant','malleable','compliant','sycophantic','obsequious','fawning','servile','subservient','insolent','impertinent','impudent','audacious','brazen','presumptuous','arrogant','haughty','supercilious','condescending','patronizing','disdainful','contemptuous','pompous','vain','narcissistic','egotistical','hubris','magnanimous','humble','modest','diffident','reticent','taciturn','introverted','extroverted','gregarious','sociable','affable','amiable','genial','cordial','convivial','jovial','ebullient','exuberant','effervescent','vivacious','lethargic','phlegmatic','stoic','sanguine','optimistic','pessimistic','cynical','jaded','disillusioned','sentimental','nostalgic','wistful','mournful','grievous','elated','euphoric','ecstatic','ardent','fervent','zealous','passionate','dispassionate','indifferent','nonchalant','cavalier','apathetic']
+  },
+  {
+    id: 'knowledge', label: 'Knowledge & Learning', icon: '🎓', desc: 'Words about education, scholarship, ignorance, and expertise',
+    keywords: ['erudite','scholarly','academic','pedantic','didactic','autodidact','polymath','renaissance','prolific','proficient','adept','adroit','dexterous','deft','masterly','expert','virtuoso','novice','neophyte','tyro','fledgling','amateur','dilettante','ignorant','naive','ingenuous','credulous','gullible','uninformed','illiterate','literate','literate','research','inquire','investigate','explore','discover','hypothesis','theory','empirical','evidence','corroborate','substantiate','validate','verify','confirm','refute','rebut','contradict','dispute','challenge','critique','analyze','synthesize','evaluate','comprehend','assimilate','absorb','inculcate','imbue','instill','enlighten','illuminate','clarify','elucidate','expound','explicate','interpret','construe','translate','paraphrase','summarize','annotate','cite','reference','attribute','plagiarize','curriculum','pedagogy','tutelage','mentorship','apprenticeship','internship','discipline','field','domain','expertise','specialty','vocation']
+  },
+  {
+    id: 'society', label: 'Society & Culture', icon: '🏙️', desc: 'Words about civilization, norms, class, and social structure',
+    keywords: ['hierarchy','aristocracy','bourgeoisie','proletariat','patrician','plebeian','elite','pariah','outcast','ostracize','ostracism','stigma','stigmatize','taboo','orthodox','heterodox','iconoclast','iconoclastic','conventional','avant-garde','bohemian','eccentric','idiosyncratic','cosmopolitan','provincial','parochial','insular','ethnocentric','xenophobia','xenophobic','racism','bigotry','prejudice','discrimination','stereotype','caste','class','stratum','stratification','egalitarian','egalitarianism','pluralism','assimilate','assimilation','acculturation','integration','segregation','exclusion','inclusion','solidarity','camaraderie','fraternity','kinship','community','collective','commune','cooperative','individualism','conformity','conformist','dissident','maverick','rebel','transgress','transgression','norm','convention','tradition','ritual','custom','etiquette','decorum','propriety','protocol','civility','civilization','culture','heritage','legacy','tradition','patrimony','artifact','relic','antiquity','contemporaneous']
+  },
+  {
+    id: 'nature', label: 'Nature & Science', icon: '🌿', desc: 'Words about the natural world, science, and phenomena',
+    keywords: ['phenomenon','phenomena','empirical','hypothesis','axiom','postulate','paradigm','catalyst','entropy','inertia','momentum','velocity','trajectory','alchemy','alchemist','transmute','mutation','evolution','natural','flora','fauna','ecology','ecosystem','biodiversity','endemic','indigenous','native','migratory','nomadic','pastoral','bucolic','idyllic','verdant','lush','arid','barren','desolate','pristine','immaculate','tarnish','decay','decompose','proliferate','burgeon','flourish','wane','wax','oscillate','undulate','radiate','dissipate','diffuse','permeate','pervade','suffuse','saturate','porous','permeable','impervious','resilient','malleable','brittle','volatile','inert','dormant','latent','kinetic','potential','thermal','combustion','precipitate','precipitous','subterranean','submerge','emerge','ascend','descend','apex','nadir','zenith','culminate','culmination','ephemeral','transient','transitory','enduring','perpetual','perennial','seasonal','cyclical']
+  },
+  {
+    id: 'misc', label: 'General Academic', icon: '📝', desc: 'Essential academic vocabulary for writing and analysis',
+    keywords: []   // catch-all for uncategorized
+  }
+];
+
+// ─────────────────────────────────────────────────────────
+//  GLOBALS
+// ─────────────────────────────────────────────────────────
+let allWords     = [];
+let currentTheme = 'all';
+let searchQuery  = '';
+let db           = null;
+
+// ─────────────────────────────────────────────────────────
+//  INDEXEDDB
+// ─────────────────────────────────────────────────────────
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE))    d.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+      if (!d.objectStoreNames.contains(META_STORE)) d.createObjectStore(META_STORE, { keyPath: 'key' });
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+function dbPut(storeName, data) {
+  return new Promise((resolve, reject) => {
+    const tx  = db.transaction(storeName, 'readwrite');
+    const s   = tx.objectStore(storeName);
+    const req = s.put(data);
+    req.onsuccess = () => resolve();
+    req.onerror   = e  => reject(e.target.error);
+  });
+}
+
+function dbGetAll(storeName) {
+  return new Promise((resolve, reject) => {
+    const tx  = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+function dbGet(storeName, key) {
+  return new Promise((resolve, reject) => {
+    const tx  = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).get(key);
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+function dbClearStore(storeName) {
+  return new Promise((resolve, reject) => {
+    const tx  = db.transaction(storeName, 'readwrite');
+    const req = tx.objectStore(storeName).clear();
+    req.onsuccess = () => resolve();
+    req.onerror   = e  => reject(e.target.error);
+  });
+}
+
+// ─────────────────────────────────────────────────────────
+//  FETCH & PARSE XLSX
+// ─────────────────────────────────────────────────────────
+function setProgress(pct, msg) {
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('loadMsg').textContent = msg;
+}
+
+async function fetchAndParseXLSX() {
+  setProgress(10, 'Connecting to GitHub…');
+  const resp = await fetch(XLSX_URL);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  setProgress(40, 'Downloading file…');
+  const buf  = await resp.arrayBuffer();
+  setProgress(65, 'Parsing spreadsheet…');
+  const wb   = XLSX.read(buf, { type: 'array' });
+  setProgress(80, 'Processing words…');
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows  = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+  setProgress(95, 'Organising vocabulary…');
+  return rows;
+}
+
+// ─────────────────────────────────────────────────────────
+//  WORD NORMALIZATION
+//  Handles various possible column names from the XLSX
+// ─────────────────────────────────────────────────────────
+function normalizeRow(raw, idx) {
+  const keys = Object.keys(raw);
+
+  // Fuzzy column finder — matches partial, case-insensitive, space-insensitive
+  const find = (...names) => {
+    for (const n of names) {
+      const pattern = n.replace(/\s+/g,'').toLowerCase();
+      const k = keys.find(k => k.trim().toLowerCase().replace(/\s+/g,'') === pattern);
+      if (k !== undefined && String(raw[k]).trim()) return String(raw[k]).trim();
+    }
+    // Try partial match
+    for (const n of names) {
+      const pattern = n.toLowerCase();
+      const k = keys.find(k => k.trim().toLowerCase().includes(pattern));
+      if (k !== undefined && String(raw[k]).trim()) return String(raw[k]).trim();
+    }
+    return '';
+  };
+
+  const word = find('word','vocabulary','vocab','term','headword','entry');
+  if (!word || word.length < 2) return null;
+
+  const meaningEn = find(
+    'meaning','definition','english meaning','english','en meaning','englishmeaning',
+    'meaning(english)','meaning (english)','english def','en def','def','description'
+  );
+  const meaningBn = find(
+    'bangla','bangla meaning','bengali','bengali meaning','বাংলা','বাংলা অর্থ',
+    'meaning(bangla)','meaning (bangla)','bnmeaning','bn meaning','bangla def',
+    'bn','বাংলা মানে','অর্থ'
+  );
+  const example = find(
+    'example','example sentence','sentence','usage','examplesentence',
+    'sample sentence','sample','use in sentence','context'
+  );
+  const pos = find(
+    'part of speech','pos','type','wordtype','partofspeech',
+    'speech part','category','grammatical','grammar type'
+  );
+  const phonetic = find('phonetic','pronunciation','pronounce','ipa','sound');
+  const synonyms = find('synonym','synonyms','syn','similar words','similar');
+  const antonyms = find('antonym','antonyms','ant','opposite','opposite words');
+
+  const splitList = str => str
+    ? str.split(/[,;\/|]+/).map(s => s.trim()).filter(s => s.length > 0 && s.length < 30).slice(0, 3)
+    : [];
+
+  // Auto-detect if first row has all keys but no proper word col → skip
+  if (!meaningEn && !meaningBn && !example) {
+    // Could be a header row leaked through — skip if word looks like a column header
+    if (/^(word|meaning|bangla|english|def|term|vocab)$/i.test(word)) return null;
+  }
+
+  return {
+    id: idx + 1,
+    word,
+    meaningEn: meaningEn || '',
+    meaningBn: meaningBn || '',
+    example:   example   || '',
+    pos:       pos        || '',
+    phonetic:  phonetic   || '',
+    synonyms:  splitList(synonyms),
+    antonyms:  splitList(antonyms),
+    theme: null
+  };
+}
+
+// ─────────────────────────────────────────────────────────
+//  THEME ASSIGNMENT
+// ─────────────────────────────────────────────────────────
+function assignTheme(word) {
+  const lower = word.word.toLowerCase();
+  const defEn = (word.meaningEn || '').toLowerCase();
+
+  // Skip 'all' (index 0) and 'misc' (last)
+  for (let i = 1; i < THEMES.length - 1; i++) {
+    const t = THEMES[i];
+    for (const kw of t.keywords) {
+      if (lower === kw || lower.startsWith(kw) ||
+          defEn.includes(kw) || lower.includes(kw)) {
+        return t.id;
+      }
+    }
+  }
+  return 'misc'; // fallback
+}
+
+// ─────────────────────────────────────────────────────────
+//  SAVE & LOAD FROM DB
+// ─────────────────────────────────────────────────────────
+async function saveWordsToDB(words) {
+  await dbClearStore(STORE);
+  await dbClearStore(META_STORE);
+  const tx = db.transaction([STORE, META_STORE], 'readwrite');
+  const ws = tx.objectStore(STORE);
+  const ms = tx.objectStore(META_STORE);
+  words.forEach(w => ws.put(w));
+  ms.put({ key: 'fetchedAt', value: Date.now() });
+  return new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+}
+
+async function loadWordsFromDB() {
+  const words = await dbGetAll(STORE);
+  const meta  = await dbGet(META_STORE, 'fetchedAt');
+  return { words, fetchedAt: meta ? meta.value : null };
+}
+
+// ─────────────────────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────────────────────
+async function initApp(forceRefresh = false) {
+  document.getElementById('loadingState').style.display = 'flex';
+  document.getElementById('errorState').style.display   = 'none';
+  document.getElementById('appContent').style.display   = 'none';
+  setProgress(0, 'Opening local storage…');
+  updateStatus('loading', '⏳ Loading…');
+
+  try {
+    db = await openDB();
+    setProgress(5, 'Checking cached data…');
+
+    let words = [];
+    let fromCache = false;
+
+    if (!forceRefresh) {
+      const cached = await loadWordsFromDB();
+      if (cached.words.length > 0) {
+        words = cached.words;
+        fromCache = true;
+        const ago = cached.fetchedAt ? timeAgo(cached.fetchedAt) : 'unknown';
+        setProgress(100, `Loaded ${words.length} words from cache`);
+        updateStatus('cached', `📦 Cached (${ago})`);
+        showToast(`📦 Loaded ${words.length} words from local cache (${ago})`);
+      }
+    }
+
+    if (!fromCache) {
+      try {
+        setProgress(8, 'Fetching from GitHub…');
+        updateStatus('loading', '⏳ Downloading…');
+        const raw = await fetchAndParseXLSX();
+        let parsed = raw.map((r, i) => normalizeRow(r, i)).filter(Boolean);
+
+        // If column detection failed (no meaningful data), use fallback
+        if (parsed.length < 5) {
+          console.warn('XLSX column detection yielded few results. Using built-in fallback words + raw rows.');
+          // Try mapping raw rows by column position if named detection failed
+          parsed = raw.map((r, i) => {
+            const vals = Object.values(r).map(v => String(v).trim());
+            if (vals.length < 2 || !vals[0]) return null;
+            const splitList = str => str ? str.split(/[,;\/|]+/).map(s=>s.trim()).filter(Boolean).slice(0,3) : [];
+            return {
+              id: i+1,
+              word:      vals[0] || '',
+              meaningEn: vals[1] || '',
+              meaningBn: vals[2] || '',
+              example:   vals[3] || '',
+              pos:       vals[4] || '',
+              phonetic:  vals[5] || '',
+              synonyms:  splitList(vals[6]),
+              antonyms:  splitList(vals[7]),
+              theme: null
+            };
+          }).filter(r => r && r.word.length > 1);
+        }
+
+        // Merge with fallback if still too few
+        words = parsed.length >= 5 ? parsed : [...parsed, ...FALLBACK_WORDS.map((w,i)=>({...w,id:1000+i,theme:null}))];
+        words.forEach(w => { w.theme = assignTheme(w); });
+        setProgress(98, 'Saving to local storage…');
+        await saveWordsToDB(words);
+        setProgress(100, `Saved ${words.length} words locally`);
+        updateStatus('online', `✅ Online · ${words.length} words`);
+        showToast(`✅ Downloaded & saved ${words.length} words — now works offline!`);
+      } catch (netErr) {
+        // try cache as fallback
+        const cached = await loadWordsFromDB();
+        if (cached.words.length > 0) {
+          words = cached.words;
+          updateStatus('offline', '📴 Offline (cached)');
+          showToast('📴 No internet — using cached data');
+          setProgress(100, 'Using cached data');
+        } else {
+          // Last resort: use built-in words
+          console.warn('Network failed, no cache. Using built-in fallback vocabulary.');
+          words = FALLBACK_WORDS.map((w,i) => ({...w, id:i+1, theme: assignTheme(w)}));
+          updateStatus('offline', '📴 Offline (built-in)');
+          showToast('⚠️ Using built-in vocabulary — go online to load full database');
+          setProgress(100, 'Using built-in vocabulary');
+        }
+      }
+    }
+
+    // If words have no theme (old cache), assign
+    words.forEach(w => { if (!w.theme) w.theme = assignTheme(w); });
+    allWords = words;
+
+    buildSidebar();
+    renderTheme('all');
+
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('appContent').style.display   = 'block';
+
+  } catch (err) {
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('errorState').style.display   = 'flex';
+    document.getElementById('errorMsg').textContent = `Error: ${err.message}. Make sure you have internet access for the first load.`;
+    updateStatus('offline', '❌ Failed');
+    console.error(err);
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  SIDEBAR
+// ─────────────────────────────────────────────────────────
+function buildSidebar() {
+  const list = document.getElementById('catList');
+  list.innerHTML = '';
+  THEMES.forEach(t => {
+    const count = t.id === 'all' ? allWords.length
+                : allWords.filter(w => w.theme === t.id).length;
+    if (t.id !== 'all' && count === 0) return;
+    const btn = document.createElement('button');
+    btn.className  = 'cat-btn' + (t.id === currentTheme ? ' active' : '');
+    btn.dataset.id = t.id;
+    btn.innerHTML  = `<span class="cat-icon">${t.icon}</span>
+      ${t.label}
+      <span class="cat-count">${count}</span>`;
+    btn.addEventListener('click', () => {
+      selectTheme(t.id);
+      closeSidebar();
+    });
+    list.appendChild(btn);
+  });
+}
+
+function selectTheme(id) {
+  currentTheme = id;
+  document.querySelectorAll('.cat-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.id === id);
+  });
+  searchQuery = '';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchClear').classList.remove('visible');
+  renderTheme(id);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ─────────────────────────────────────────────────────────
+//  RENDER
+// ─────────────────────────────────────────────────────────
+function renderTheme(themeId) {
+  const theme  = THEMES.find(t => t.id === themeId);
+  const words  = themeId === 'all' ? allWords : allWords.filter(w => w.theme === themeId);
+  renderWords(words, theme);
+}
+
+function renderSearch(query) {
+  const q     = query.toLowerCase().trim();
+  const words = allWords.filter(w =>
+    w.word.toLowerCase().includes(q) ||
+    (w.meaningEn || '').toLowerCase().includes(q) ||
+    (w.meaningBn || '').toLowerCase().includes(q) ||
+    (w.example || '').toLowerCase().includes(q) ||
+    w.synonyms.some(s => s.toLowerCase().includes(q)) ||
+    w.antonyms.some(s => s.toLowerCase().includes(q))
+  );
+
+  const info = document.getElementById('searchInfo');
+  info.innerHTML = `Found <strong>${words.length}</strong> result${words.length!==1?'s':''} for "<strong>${escHtml(query)}</strong>"`;
+  info.classList.add('visible');
+
+  renderWords(words, null, query);
+}
+
+function renderWords(words, theme, hl = '') {
+  const cont    = document.getElementById('mainContent');
+  const noRes   = document.getElementById('noResults');
+
+  if (words.length === 0) {
+    cont.innerHTML = '';
+    noRes.classList.add('visible');
+    return;
+  }
+  noRes.classList.remove('visible');
+
+  let html = '';
+
+  if (theme) {
+    html += `<div class="section-hdr">
+      <h2>${theme.icon} ${escHtml(theme.label)}</h2>
+      <span class="word-count">${words.length} words</span>
+      ${theme.desc ? `<p class="theme-desc">${escHtml(theme.desc)}</p>` : ''}
+    </div>`;
+  }
+
+  html += '<div class="cards-grid">';
+  words.forEach(w => { html += buildCard(w, hl); });
+  html += '</div>';
+
+  cont.innerHTML = html;
+
+  // attach expand listeners
+  cont.querySelectorAll('.expand-toggle').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const card = btn.closest('.card');
+      card.classList.toggle('expanded');
+      btn.classList.toggle('open');
+    });
+  });
+  cont.querySelectorAll('.card').forEach(card => {
+    card.addEventListener('click', () => {
+      card.classList.toggle('expanded');
+      const btn = card.querySelector('.expand-toggle');
+      if (btn) btn.classList.toggle('open');
+    });
+  });
+}
+
+function buildCard(w, hl = '') {
+  const wd      = highlight(escHtml(w.word), hl);
+  const pos     = w.pos ? `<span class="pos-badge">${escHtml(w.pos)}</span>` : '';
+  const phonetic= w.phonetic ? `<div class="word-phonetic">/${escHtml(w.phonetic)}/</div>` : '';
+  const enMean  = highlight(escHtml(w.meaningEn || '—'), hl);
+  const bnMean  = w.meaningBn ? `<div class="meaning-bn">🇧🇩 ${highlight(escHtml(w.meaningBn), hl)}</div>` : '';
+  const example = w.example
+    ? `<div class="example-sentence">"${highlight(escHtml(w.example), hl)}"</div>` : '';
+
+  const synHtml = w.synonyms.length
+    ? `<div class="syn-block">
+        <div class="syn-ant-label syn">Synonyms</div>
+        <div class="pill-group">${w.synonyms.map(s=>`<span class="pill syn">${escHtml(s)}</span>`).join('')}</div>
+       </div>` : '';
+  const antHtml = w.antonyms.length
+    ? `<div class="ant-block">
+        <div class="syn-ant-label ant">Antonyms</div>
+        <div class="pill-group">${w.antonyms.map(s=>`<span class="pill ant">${escHtml(s)}</span>`).join('')}</div>
+       </div>` : '';
+
+  const hasSynAnt = (synHtml || antHtml)
+    ? `<div class="syn-ant-row">${synHtml}${antHtml}</div>` : '';
+
+  const hasDetails = example || hasSynAnt;
+  const toggle = hasDetails
+    ? `<div class="expand-toggle">Details</div>` : '';
+  const details = hasDetails
+    ? `<div class="card-details">${example}${hasSynAnt}</div>` : '';
+
+  return `
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="word-title">${wd}</div>
+        ${phonetic}
+      </div>
+      ${pos}
+    </div>
+    <div class="meaning-en">${enMean}</div>
+    ${bnMean}
+    ${toggle}
+    ${details}
+  </div>`;
+}
+
+// ─────────────────────────────────────────────────────────
+//  UTILS
+// ─────────────────────────────────────────────────────────
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+function highlight(text, query) {
+  if (!query) return text;
+  const esc = query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  return text.replace(new RegExp(`(${esc})`, 'gi'), '<mark class="hl">$1</mark>');
+}
+
+function timeAgo(ts) {
+  const sec = Math.floor((Date.now() - ts) / 1000);
+  if (sec < 60)    return 'just now';
+  if (sec < 3600)  return Math.floor(sec/60) + 'm ago';
+  if (sec < 86400) return Math.floor(sec/3600) + 'h ago';
+  return Math.floor(sec/86400) + 'd ago';
+}
+
+function updateStatus(type, text) {
+  const el = document.getElementById('statusBadge');
+  el.className = `status-badge status-${type}`;
+  el.textContent = text;
+}
+
+function showToast(msg, duration = 3500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ─────────────────────────────────────────────────────────
+//  EVENTS
+// ─────────────────────────────────────────────────────────
+// Search
+const searchInput = document.getElementById('searchInput');
+const searchClear = document.getElementById('searchClear');
+let searchTimer;
+searchInput.addEventListener('input', () => {
+  searchQuery = searchInput.value.trim();
+  searchClear.classList.toggle('visible', searchQuery.length > 0);
+  clearTimeout(searchTimer);
+  if (!searchQuery) {
+    document.getElementById('searchInfo').classList.remove('visible');
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector(`.cat-btn[data-id="${currentTheme}"]`)?.classList.add('active');
+    renderTheme(currentTheme);
+    return;
+  }
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  searchTimer = setTimeout(() => renderSearch(searchQuery), 280);
+});
+searchClear.addEventListener('click', () => {
+  searchInput.value = '';
+  searchQuery = '';
+  searchClear.classList.remove('visible');
+  document.getElementById('searchInfo').classList.remove('visible');
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.cat-btn[data-id="${currentTheme}"]`)?.classList.add('active');
+  renderTheme(currentTheme);
+  searchInput.focus();
+});
+
+// Refresh
+document.getElementById('refreshBtn').addEventListener('click', () => {
+  if (confirm('Re-download vocabulary from GitHub? This will replace local cache.')) {
+    initApp(true);
+  }
+});
+
+// Hamburger
+const hamburgerBtn = document.getElementById('hamburgerBtn');
+const sidebar      = document.getElementById('sidebar');
+const overlay      = document.getElementById('sidebarOverlay');
+function openSidebar()  { sidebar.classList.add('open');  overlay.classList.add('open'); }
+function closeSidebar() { sidebar.classList.remove('open'); overlay.classList.remove('open'); }
+hamburgerBtn.addEventListener('click', () => {
+  sidebar.classList.contains('open') ? closeSidebar() : openSidebar();
+});
+overlay.addEventListener('click', closeSidebar);
+
+// Scroll to top
+const scrollTopBtn = document.getElementById('scrollTop');
+window.addEventListener('scroll', () => {
+  scrollTopBtn.classList.toggle('visible', window.scrollY > 400);
+});
+scrollTopBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+// ─────────────────────────────────────────────────────────
+//  FALLBACK BUILT-IN WORDS (used if XLSX has no recognized columns)
+// ─────────────────────────────────────────────────────────
+const FALLBACK_WORDS = [
+  { word:'Mendacious',  meaningEn:'Dishonest; given to lying',               meaningBn:'মিথ্যাবাদী; প্রতারণামূলক',            example:'His mendacious claims were exposed by the investigation.',       pos:'adjective', phonetic:'men-DAY-shus', synonyms:['deceitful','dishonest'],  antonyms:['veracious','honest'] },
+  { word:'Veracious',   meaningEn:'Truthful and accurate',                    meaningBn:'সত্যবাদী; যথাযথ',                    example:'A veracious account of events is essential in court.',            pos:'adjective', phonetic:'vuh-RAY-shus', synonyms:['truthful','candid'],    antonyms:['mendacious','false'] },
+  { word:'Duplicitous', meaningEn:'Deceitful in speech or conduct',           meaningBn:'কপট; দ্বিমুখী',                       example:'The duplicitous diplomat said one thing and did another.',        pos:'adjective', phonetic:'doo-PLIS-i-tus', synonyms:['deceitful','guileful'], antonyms:['sincere','honest'] },
+  { word:'Chicanery',   meaningEn:'The use of trickery to achieve goals',     meaningBn:'ছলচাতুরি; প্রতারণামূলক কৌশল',        example:'The election was marred by chicanery and corruption.',           pos:'noun',      phonetic:'shih-KAY-nuh-ree', synonyms:['trickery','deception'], antonyms:['honesty','candor'] },
+  { word:'Equivocate',  meaningEn:'To be deliberately vague or ambiguous',    meaningBn:'দ্ব্যর্থবোধক কথা বলা; এড়িয়ে যাওয়া', example:'The politician equivocated when asked about the scandal.',        pos:'verb',      phonetic:'ih-KWIV-uh-kayt', synonyms:['hedge','prevaricate'], antonyms:['assert','declare'] },
+  { word:'Specious',    meaningEn:'Seemingly plausible but actually wrong',   meaningBn:'겉보기에 সঠিক কিন্তু ভ্রান্ত',         example:'The lawyer presented a specious argument to mislead the jury.',  pos:'adjective', phonetic:'SPEE-shus',  synonyms:['misleading','fallacious'], antonyms:['valid','sound'] },
+  { word:'Perfidious',  meaningEn:'Deceitful and untrustworthy',              meaningBn:'বিশ্বাসঘাতক; বিশ্বাসভঙ্গকারী',        example:'The perfidious ally betrayed the kingdom at a critical moment.', pos:'adjective', phonetic:'per-FID-ee-us', synonyms:['treacherous','faithless'], antonyms:['loyal','faithful'] },
+  { word:'Avarice',     meaningEn:'Extreme greed for wealth or gain',         meaningBn:'লোভ; অতিরিক্ত সম্পদ-লালসা',          example:'His avarice led him to embezzle funds from his own company.',    pos:'noun',      phonetic:'AV-uh-ris',  synonyms:['greed','cupidity'],     antonyms:['generosity','benevolence'] },
+  { word:'Rapacious',   meaningEn:'Aggressively greedy',                      meaningBn:'লোভী; ছিনতাইপ্রবণ',                  example:'The rapacious corporation bought out all its competitors.',      pos:'adjective', phonetic:'ruh-PAY-shus', synonyms:['greedy','avaricious'],  antonyms:['generous','philanthropic'] },
+  { word:'Munificent',  meaningEn:'More generous than is usual',              meaningBn:'অত্যন্ত উদার; দানশীল',               example:'The munificent donor funded an entire university wing.',         pos:'adjective', phonetic:'myoo-NIF-uh-sunt', synonyms:['generous','lavish'],   antonyms:['stingy','miserly'] },
+  { word:'Penurious',   meaningEn:'Extremely poor; excessively frugal',       meaningBn:'অত্যন্ত দরিদ্র; কিপটে',              example:'Despite his penurious upbringing, he became wealthy.',            pos:'adjective', phonetic:'puh-NYOOR-ee-us', synonyms:['destitute','miserly'],  antonyms:['wealthy','munificent'] },
+  { word:'Hegemony',    meaningEn:'Leadership or dominance, especially of countries or groups', meaningBn:'আধিপত্য; নেতৃত্বের কর্তৃত্ব', example:'The nation sought to establish hegemony over the region.',  pos:'noun',      phonetic:'heh-JEM-uh-nee', synonyms:['dominance','supremacy'], antonyms:['subjugation','submission'] },
+  { word:'Demagogue',   meaningEn:'A leader who appeals to prejudice and fear', meaningBn:'জনতাবাদী নেতা; উস্কানিদাতা',     example:'The demagogue exploited economic anxiety to gain votes.',         pos:'noun',      phonetic:'DEM-uh-gog',  synonyms:['agitator','rabble-rouser'], antonyms:['statesman','diplomat'] },
+  { word:'Détente',     meaningEn:'Easing of strained relations between nations', meaningBn:'দুই দেশের মধ্যে উত্তেজনা হ্রাস', example:'The Cold War era saw brief periods of détente.',              pos:'noun',      phonetic:'day-TAHNT',   synonyms:['rapprochement','reconciliation'], antonyms:['hostility','tension'] },
+  { word:'Oligarchy',   meaningEn:'Government by a small group of people',    meaningBn:'অল্পকয়েকজনের শাসন',                 example:'The country had devolved into an oligarchy controlled by tycoons.', pos:'noun', phonetic:'OL-ih-gar-kee', synonyms:['plutocracy','autocracy'], antonyms:['democracy','republic'] },
+  { word:'Belligerent', meaningEn:'Hostile and aggressive; waging war',       meaningBn:'যুদ্ধংদেহী; শত্রুভাবাপন্ন',          example:'The belligerent nation refused to attend peace talks.',          pos:'adjective', phonetic:'buh-LIJ-ur-unt', synonyms:['aggressive','combative'], antonyms:['peaceful','pacifist'] },
+  { word:'Pugnacious',  meaningEn:'Eager to argue or fight',                  meaningBn:'ঝগড়াপ্রিয়; যুদ্ধপ্রিয়',             example:'His pugnacious temperament made negotiations difficult.',         pos:'adjective', phonetic:'pug-NAY-shus', synonyms:['combative','quarrelsome'], antonyms:['pacific','amenable'] },
+  { word:'Sedition',    meaningEn:'Conduct inciting rebellion against authority', meaningBn:'রাজদ্রোহ; বিদ্রোহ উসকানি',       example:'Publishing the pamphlet was considered an act of sedition.',     pos:'noun',      phonetic:'sih-DISH-un', synonyms:['subversion','insurrection'], antonyms:['allegiance','loyalty'] },
+  { word:'Erudite',     meaningEn:'Having great knowledge; scholarly',        meaningBn:'বিদ্বান; পণ্ডিত',                    example:'Her erudite lecture captivated the academic audience.',          pos:'adjective', phonetic:'ER-yoo-dyt',  synonyms:['scholarly','learned'],  antonyms:['ignorant','uneducated'] },
+  { word:'Perspicacious',meaningEn:'Having a ready insight; shrewd',         meaningBn:'দূরদর্শী; তীক্ষ্ণবুদ্ধিসম্পন্ন',    example:'A perspicacious analyst, she foresaw the market crash.',         pos:'adjective', phonetic:'pur-spih-KAY-shus', synonyms:['astute','shrewd'],   antonyms:['obtuse','dim'] },
+  { word:'Abstruse',    meaningEn:'Difficult to understand; obscure',         meaningBn:'দুর্বোধ্য; অস্পষ্ট',                example:'The professor\'s abstruse theory confused even his colleagues.', pos:'adjective', phonetic:'ab-STROOS',   synonyms:['obscure','arcane'],     antonyms:['lucid','clear'] },
+  { word:'Sagacious',   meaningEn:'Having acute mental discernment; wise',    meaningBn:'বিজ্ঞ; দূরদর্শী',                   example:'The sagacious investor anticipated trends before others.',        pos:'adjective', phonetic:'suh-GAY-shus', synonyms:['wise','astute'],        antonyms:['foolish','obtuse'] },
+  { word:'Magnanimous', meaningEn:'Very generous or forgiving',               meaningBn:'উদারচেতা; মহানুভব',                  example:'The magnanimous leader pardoned his political opponents.',        pos:'adjective', phonetic:'mag-NAN-uh-mus', synonyms:['generous','noble'],   antonyms:['petty','mean-spirited'] },
+  { word:'Iniquitous',  meaningEn:'Grossly unfair and morally wrong',         meaningBn:'অত্যন্ত অন্যায়; পাপাচারপূর্ণ',      example:'The iniquitous law was finally repealed after protests.',        pos:'adjective', phonetic:'ih-NIK-wuh-tus', synonyms:['wicked','unjust'],    antonyms:['righteous','just'] },
+  { word:'Probity',     meaningEn:'Honesty and strong moral principles',      meaningBn:'সততা; নৈতিক দৃঢ়তা',                example:'His probity as a judge was beyond question.',                   pos:'noun',      phonetic:'PROH-buh-tee', synonyms:['integrity','rectitude'], antonyms:['dishonesty','corruption'] },
+  { word:'Eloquent',    meaningEn:'Fluent or persuasive in speaking or writing', meaningBn:'বাকপটু; সুবক্তা',               example:'She gave an eloquent speech that moved the entire audience.',    pos:'adjective', phonetic:'EL-uh-kwunt', synonyms:['articulate','fluent'],  antonyms:['inarticulate','tongue-tied'] },
+  { word:'Laconic',     meaningEn:'Using very few words; brief and concise',  meaningBn:'সংক্ষিপ্তভাষী; অল্পকথক',            example:'His laconic reply left no room for further discussion.',         pos:'adjective', phonetic:'luh-KON-ik',  synonyms:['succinct','terse'],    antonyms:['verbose','loquacious'] },
+  { word:'Loquacious',  meaningEn:'Tending to talk a great deal',             meaningBn:'বাচাল; কথাবহুল',                     example:'The loquacious witness prolonged the trial unnecessarily.',      pos:'adjective', phonetic:'loh-KWAY-shus', synonyms:['garrulous','verbose'],  antonyms:['taciturn','laconic'] },
+  { word:'Bombastic',   meaningEn:'High-sounding but with little meaning',    meaningBn:'আড়ম্বরপূর্ণ; ফাঁকা বুলি',           example:'His bombastic speech impressed no one who examined it closely.', pos:'adjective', phonetic:'bom-BAS-tik',  synonyms:['pompous','grandiose'],  antonyms:['modest','understated'] },
+  { word:'Melancholy',  meaningEn:'A feeling of pensive sadness',             meaningBn:'বিষাদ; মনমরা ভাব',                  example:'A deep melancholy settled over the village after the tragedy.',  pos:'noun',      phonetic:'MEL-un-kol-ee', synonyms:['despondency','gloom'],  antonyms:['euphoria','elation'] },
+  { word:'Irascible',   meaningEn:'Having or showing a tendency to be easily angered', meaningBn:'ক্রোধপ্রবণ; সহজে রাগান্বিত', example:'The irascible professor was feared by all his students.',   pos:'adjective', phonetic:'ih-RAS-uh-bul', synonyms:['choleric','irritable'], antonyms:['placid','calm'] },
+  { word:'Sanguine',    meaningEn:'Optimistic, especially in a difficult situation', meaningBn:'আশাবাদী; প্রফুল্ল',           example:'She remained sanguine despite the daunting obstacles ahead.',   pos:'adjective', phonetic:'SANG-gwin',   synonyms:['optimistic','hopeful'],  antonyms:['pessimistic','despondent'] },
+  { word:'Stoic',       meaningEn:'Enduring pain without showing feelings',   meaningBn:'স্থিতধী; আবেগহীন',                  example:'The stoic soldier showed no reaction to the harsh conditions.',  pos:'adjective', phonetic:'STOH-ik',     synonyms:['impassive','stoical'],  antonyms:['emotional','excitable'] },
+  { word:'Obsequious',  meaningEn:'Obedient or attentive to an excessive degree', meaningBn:'অতিরিক্ত বাধ্য; চাটুকার',       example:'The obsequious assistant agreed with everything his boss said.', pos:'adjective', phonetic:'ob-SEE-kwee-us', synonyms:['sycophantic','servile'], antonyms:['assertive','independent'] },
+  { word:'Pedantic',    meaningEn:'Excessively concerned with minor details or rules', meaningBn:'পণ্ডিতাভিমানী; ক্ষুদ্রবিষয়ে মাত্রাতিরিক্ত', example:'His pedantic corrections irritated his colleagues.', pos:'adjective', phonetic:'puh-DAN-tik', synonyms:['fussy','meticulous'],  antonyms:['easygoing','casual'] },
+  { word:'Autodidact',  meaningEn:'A self-taught person',                     meaningBn:'স্বশিক্ষিত ব্যক্তি',               example:'A remarkable autodidact, she mastered six languages without formal instruction.', pos:'noun', phonetic:'AW-toh-dy-dakt', synonyms:['self-learner','polymath'], antonyms:[] },
+  { word:'Ostracize',   meaningEn:'To exclude from society or group',         meaningBn:'সমাজ থেকে বহিষ্কার করা',            example:'The community ostracized those who broke its sacred customs.',   pos:'verb',      phonetic:'OS-truh-syz',  synonyms:['exclude','shun'],        antonyms:['include','embrace'] },
+  { word:'Iconoclast',  meaningEn:'A person who attacks cherished beliefs',   meaningBn:'প্রচলিত বিশ্বাসের সমালোচক',         example:'The iconoclast challenged traditional views of art and science.', pos:'noun',     phonetic:'eye-KON-uh-klast', synonyms:['rebel','dissident'],   antonyms:['conformist','traditionalist'] },
+  { word:'Ephemeral',   meaningEn:'Lasting for a very short time',            meaningBn:'ক্ষণস্থায়ী; অল্পস্থায়ী',           example:'The ephemeral beauty of cherry blossoms is part of their charm.', pos:'adjective', phonetic:'ih-FEM-uh-rul', synonyms:['transient','fleeting'],  antonyms:['permanent','enduring'] },
+  { word:'Burgeon',     meaningEn:'To grow or develop rapidly',               meaningBn:'দ্রুত বিকশিত হওয়া; পল্লবিত হওয়া', example:'The city\'s tech industry began to burgeon in the early 2000s.', pos:'verb',      phonetic:'BUR-jun',     synonyms:['flourish','thrive'],    antonyms:['wane','decline'] },
+  { word:'Catalyst',    meaningEn:'Something that causes or hastens change',  meaningBn:'অনুঘটক; পরিবর্তনের কারণ',           example:'The speech served as a catalyst for the entire reform movement.', pos:'noun',     phonetic:'KAT-uh-list', synonyms:['impetus','stimulus'],   antonyms:['hindrance','deterrent'] },
+];
+
+// ─────────────────────────────────────────────────────────
+//  BOOT
+// ─────────────────────────────────────────────────────────
+initApp();
+</script>
+</body>
+</html>
